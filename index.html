@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Language Garden</title>
+<link rel="icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Alata&family=Noto+Sans+Myanmar&display=swap" rel="stylesheet">
+<style>
+:root{--p:#004526;--onp:#fff;--sc:#CBE7D0;--onsc:#1E3526;--t:#662731;--bg:#F8FAF4;--card:#fff;--low:#F2F4EF;--tx:#191C19;--tx2:#404942;--ol:#C0C9BF;--err:#BA1A1A;--errc:#FFDAD6;--okc:#CBE7D0}
+@media(prefers-color-scheme:dark){:root{--p:#92D5A8;--onp:#00391E;--sc:#344C3B;--onsc:#CEE9D3;--t:#FFB2BA;--bg:#111411;--card:#1D201D;--low:#191C19;--tx:#E1E3DE;--tx2:#C0C9BF;--ol:#404942;--err:#FFB4AB;--errc:#93000A;--okc:#1B5E3A}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 Alata,'Noto Sans Myanmar','Noto Sans KR',sans-serif}
+h1,h2,h3{font-family:'Instrument Sans',sans-serif;margin:0}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;max-width:880px;margin:auto}
+header img{width:48px;height:48px;border-radius:50%}
+header h1{font-size:22px;color:var(--p)}
+header small{color:var(--tx2)}
+#out{margin-left:auto}
+main{max-width:880px;margin:auto;padding:0 16px 40px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--ol);border-radius:16px;padding:10px 12px}
+.stat b{display:block;font:700 24px 'Instrument Sans',sans-serif;color:var(--p)}
+.stat span{font-size:13px;color:var(--tx2)}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:16px}
+.tabs button{flex:1;white-space:nowrap}
+button{font:inherit;cursor:pointer}
+.btn,.tabs button{border:1px solid var(--ol);background:var(--card);color:var(--tx);border-radius:999px;padding:10px 18px}
+.btn.pri,.tabs button[aria-selected=true]{background:var(--p);color:var(--onp);border-color:var(--p)}
+.btn.alt{background:var(--sc);color:var(--onsc);border-color:var(--sc)}
+button:focus-visible,input:focus-visible,.fc:focus-visible{outline:3px solid var(--t);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--ol);border-radius:20px;padding:20px}
+.fc{min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;cursor:pointer;width:100%;font:inherit;color:inherit}
+.ko{font:700 44px 'Instrument Sans','Noto Sans KR',sans-serif}
+.my{font-size:24px;color:var(--p)}
+.en{color:var(--tx2)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.row>.btn{flex:1}
+.opts{display:grid;gap:10px;margin-top:16px}
+.opt{text-align:left;border:1px solid var(--ol);background:var(--low);color:var(--tx);border-radius:14px;padding:12px 16px;font-size:18px}
+.opt.good{background:var(--okc);border-color:var(--p)}
+.opt.bad{background:var(--errc);border-color:var(--err)}
+.list>div{display:grid;grid-template-columns:42px 1fr 1.2fr;gap:8px;align-items:center;background:var(--card);border:1px solid var(--ol);border-radius:14px;padding:10px 14px;margin-bottom:8px}
+.list .n{font-size:12px;color:var(--tx2)}
+.hide .my{filter:blur(7px);cursor:pointer}
+.hide .my.show{filter:none}
+input[type=email],input[type=password]{width:100%;padding:12px;margin-top:10px;border:1px solid var(--ol);border-radius:12px;background:var(--low);color:var(--tx);font:inherit}
+.auth{max-width:420px;margin:24px auto}
+#msg{color:var(--err);min-height:24px;margin:8px 0 0}
+.muted{color:var(--tx2)}
+.bar{height:8px;border-radius:9px;background:var(--low);overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--p)}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.png" alt="Language Garden logo">
+  <div><h1>Language Garden</h1><small id="who"></small></div>
+  <button class="btn" id="out" hidden>Sign out</button>
+</header>
+<main id="app"><p class="muted">Loading your words…</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// Paste your Supabase values here after setup. Leave empty to run in local mode (saved on this device only).
+const SB_URL = '';
+const SB_KEY = '';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const ds = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const day = () => ds(new Date());
+const LS = 'lg_state';
+let W = [], S = { prog: {}, act: {}, mist: {} }, sb = null, user = null, cur = 'flash', F, Q, batch = 0, review = false;
+
+const online = () => sb && user;
+function loadLocal() { try { S = Object.assign({ prog: {}, act: {}, mist: {} }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) {} }
+async function loadRemote() {
+  const [p, a, m] = await Promise.all(['progress', 'daily_activity', 'mistakes'].map(t => sb.from(t).select('*')));
+  S = { prog: {}, act: {}, mist: {} };
+  (p.data || []).forEach(r => S.prog[r.word_id] = { c: r.correct, w: r.wrong });
+  (a.data || []).forEach(r => S.act[r.day] = { d: r.done, c: r.correct });
+  (m.data || []).forEach(r => S.mist[r.word_id] = r.wrong_answer || '');
+}
+function save(id) {
+  if (!online()) { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} return; }
+  const u = user.id, p = S.prog[id], a = S.act[day()];
+  sb.from('progress').upsert({ user_id: u, word_id: id, correct: p.c, wrong: p.w, last_seen: new Date().toISOString() }).then(() => {});
+  sb.from('daily_activity').upsert({ user_id: u, day: day(), done: a.d, correct: a.c }).then(() => {});
+  const q = id in S.mist ? sb.from('mistakes').upsert({ user_id: u, word_id: id, wrong_answer: S.mist[id] }) : sb.from('mistakes').delete().eq('user_id', u).eq('word_id', id);
+  q.then(() => {});
+}
+function rec(id, ok, ans) {
+  const p = S.prog[id] || (S.prog[id] = { c: 0, w: 0 });
+  ok ? p.c++ : p.w++;
+  const a = S.act[day()] || (S.act[day()] = { d: 0, c: 0 });
+  a.d++; if (ok) a.c++;
+  if (!ok) S.mist[id] = ans || ''; else if (review) delete S.mist[id];
+  save(id); stats();
+}
+function streak() {
+  let n = 0, d = new Date();
+  if (!(S.act[ds(d)] || {}).d) d.setDate(d.getDate() - 1);
+  while ((S.act[ds(d)] || {}).d) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function stats() {
+  const t = S.act[day()] || { d: 0, c: 0 }, m = Object.values(S.prog).filter(p => p.c >= 3).length;
+  $('#stats').innerHTML = `<div class="stat"><b>${t.d}</b><span>Answered today</span></div><div class="stat"><b>${streak()}</b><span>Day streak</span></div><div class="stat"><b>${m}</b><span>of ${W.length} words known</span></div>`;
+}
+
+function shell() {
+  $('#who').textContent = online() ? user.email : 'Local mode: saved on this device';
+  $('#out').hidden = !online();
+  $('#app').innerHTML = `<section class="stats" id="stats" aria-label="Daily progress"></section>
+  <div class="tabs" role="tablist">${[['flash', 'Flashcards'], ['quiz', 'Quiz'], ['study', 'Study'], ['mist', 'Mistakes']].map(([k, l]) => `<button role="tab" data-t="${k}" aria-selected="${k === cur}">${l}</button>`).join('')}</div>
+  <section id="view"></section>`;
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { cur = b.dataset.t; review = false; shell(); });
+  stats(); ({ flash, quiz: quizMenu, study, mist: mistakes })[cur]();
+}
+
+function flash() {
+  F = F || { list: shuffle(W), i: 0, flip: false };
+  const w = F.list[F.i % F.list.length];
+  $('#view').innerHTML = `<button class="card fc" id="card" aria-label="Flip card">${F.flip ? `<div class="my">${esc(w.my)}</div><div class="en">${esc(w.en)}</div><div class="muted">${esc(w.ko)}</div>` : `<div class="ko">${esc(w.ko)}</div><div class="muted">Tap to see the meaning</div>`}</button>
+  <p class="muted" style="text-align:center">Card ${F.i % F.list.length + 1} of ${F.list.length}</p>
+  <div class="row"><button class="btn alt" id="again">Still learning</button><button class="btn pri" id="know">I know it</button></div>`;
+  $('#card').onclick = () => { F.flip = !F.flip; flash(); };
+  const next = ok => { rec(w.id, ok, ''); F.i++; F.flip = false; flash(); };
+  $('#again').onclick = () => next(false);
+  $('#know').onclick = () => next(true);
+}
+
+function quizMenu() {
+  $('#view').innerHTML = `<div class="card"><h2>Quiz</h2><p class="muted">Pick the Myanmar meaning of each Korean word.</p><div class="row">${[10, 20, 50, 100].map(n => `<button class="btn" data-n="${n}">${n} words</button>`).join('')}</div></div>`;
+  document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => startQuiz(+b.dataset.n, W));
+}
+function startQuiz(n, pool) {
+  Q = { list: shuffle(pool).slice(0, n), i: 0, ok: 0 };
+  review = pool !== W; cur = 'quiz'; shell(); showQ();
+}
+function showQ() {
+  const q = Q.list[Q.i];
+  if (!q) {
+    $('#view').innerHTML = `<div class="card"><h2>Done: ${Q.ok} of ${Q.list.length} correct</h2><div class="bar"><i style="width:${Q.ok / Q.list.length * 100}%"></i></div><div class="row"><button class="btn pri" id="again">New quiz</button><button class="btn alt" id="mm">Review mistakes</button></div></div>`;
+    $('#again').onclick = () => { review = false; cur = 'quiz'; shell(); };
+    $('#mm').onclick = () => { review = false; cur = 'mist'; shell(); };
+    return;
+  }
+  const opts = shuffle([q, ...shuffle(W.filter(w => w.id !== q.id && w.my !== q.my)).slice(0, 3)]);
+  $('#view').innerHTML = `<div class="card"><p class="muted">Question ${Q.i + 1} of ${Q.list.length}</p><div class="bar"><i style="width:${Q.i / Q.list.length * 100}%"></i></div><h2 class="ko">${esc(q.ko)}</h2><div class="en">${esc(q.en)}</div>
+  <div class="opts">${opts.map(o => `<button class="opt" data-id="${o.id}">${esc(o.my)}</button>`).join('')}</div><div class="row" id="nx"></div></div>`;
+  document.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    const ok = +b.dataset.id === q.id;
+    document.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (+x.dataset.id === q.id) x.classList.add('good'); });
+    if (!ok) b.classList.add('bad'); else Q.ok++;
+    rec(q.id, ok, b.textContent);
+    $('#nx').innerHTML = `<button class="btn pri" id="go">${Q.i + 1 < Q.list.length ? 'Next word' : 'See result'}</button>`;
+    $('#go').focus(); $('#go').onclick = () => { Q.i++; showQ(); };
+  });
+}
+
+function study() {
+  const per = 10, max = Math.ceil(W.length / per), part = W.slice(batch * per, batch * per + per);
+  $('#view').innerHTML = `<div class="row" style="margin:0 0 12px;align-items:center"><h2 style="flex:2">Words ${batch * per + 1} to ${batch * per + part.length}</h2><label class="muted"><input type="checkbox" id="hide"> Hide Myanmar</label></div>
+  <div class="list" id="list">${part.map(w => `<div><span class="n">${w.id}</span><span><b>${esc(w.ko)}</b><br><span class="en">${esc(w.en)}</span></span><span class="my">${esc(w.my)}</span></div>`).join('')}</div>
+  <div class="row"><button class="btn" id="pv">Previous 10</button><button class="btn pri" id="nx">Next 10</button></div>`;
+  $('#hide').onchange = e => $('#list').classList.toggle('hide', e.target.checked);
+  $('#list').onclick = e => { const m = e.target.closest('.my'); if (m) m.classList.toggle('show'); };
+  $('#pv').onclick = () => { batch = (batch - 1 + max) % max; study(); };
+  $('#nx').onclick = () => { batch = (batch + 1) % max; study(); };
+}
+
+function mistakes() {
+  const ids = Object.keys(S.mist).map(Number), list = ids.map(i => W.find(w => w.id === i)).filter(Boolean);
+  if (!list.length) { $('#view').innerHTML = `<div class="card"><h2>No mistakes yet</h2><p class="muted">Words you miss in flashcards or quizzes will appear here for review.</p></div>`; return; }
+  $('#view').innerHTML = `<div class="row" style="margin:0 0 12px;align-items:center"><h2 style="flex:2">${list.length} words to review</h2><button class="btn pri" id="pr">Practice these</button></div>
+  <div class="list">${list.map(w => `<div><span class="n">${w.id}</span><span><b>${esc(w.ko)}</b><br><span class="en">${esc(w.en)}</span></span><span class="my">${esc(w.my)}${S.mist[w.id] ? `<br><small class="muted">You chose: ${esc(S.mist[w.id])}</small>` : ''}</span></div>`).join('')}</div>`;
+  $('#pr').onclick = () => startQuiz(Math.min(20, list.length), list);
+}
+
+function authView() {
+  $('#who').textContent = 'Sign in to save your progress'; $('#out').hidden = true;
+  $('#app').innerHTML = `<div class="card auth"><h2>Welcome to the garden</h2><p class="muted">Sign in to keep your progress on every device.</p>
+  <input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
+  <p id="msg" role="alert"></p><div class="row"><button class="btn pri" id="si">Sign in</button><button class="btn alt" id="su">Create account</button></div></div>`;
+  const creds = () => ({ email: $('#em').value.trim(), password: $('#pw').value });
+  $('#si').onclick = async () => { const { error } = await sb.auth.signInWithPassword(creds()); if (error) $('#msg').textContent = error.message; };
+  $('#su').onclick = async () => {
+    const { data, error } = await sb.auth.signUp(creds());
+    if (error) $('#msg').textContent = error.message;
+    else if (!data.session) $('#msg').textContent = 'Check your email to confirm, then sign in.';
+  };
+}
+$('#out').onclick = () => sb.auth.signOut();
+
+async function boot() {
+  if (sb && !user) return authView();
+  if (online()) await loadRemote(); else loadLocal();
+  shell();
+}
+(async () => {
+  try { W = await (await fetch('words.json')).json(); }
+  catch (e) { $('#app').innerHTML = '<p>Could not load words.json. Upload it next to index.html.</p>'; return; }
+  if (SB_URL && SB_KEY && typeof supabase !== 'undefined') {
+    sb = supabase.createClient(SB_URL, SB_KEY);
+    const { data } = await sb.auth.getSession(); user = data.session ? data.session.user : null;
+    sb.auth.onAuthStateChange((_e, s) => { const u = s ? s.user : null; if ((u && u.id) !== (user && user.id)) { user = u; F = null; boot(); } });
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
