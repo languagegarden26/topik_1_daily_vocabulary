@@ -63,7 +63,7 @@ input[type=email],input[type=password]{width:100%;padding:12px;margin-top:10px;b
 <script>
 // Paste your Supabase values here after setup. Leave empty to run in local mode (saved on this device only).
 const SB_URL = 'https://eknowxrfqvhjdntxhitm.supabase.co';
-const SB_KEY = 'sb_publishable_0ipOgGbwFyZPebRWd02IkQ_lKCnKe0F';
+const SB_KEY = 'PASTE_ANON_KEY_HERE';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -119,12 +119,28 @@ function shell() {
   stats(); ({ flash, quiz: quizMenu, study, mist: mistakes })[cur]();
 }
 
+let FS = 0, FSH = false;
 function flash() {
-  F = F || { list: shuffle(W), i: 0, flip: false };
-  const w = F.list[F.i % F.list.length];
-  $('#view').innerHTML = `<button class="card fc" id="card" aria-label="Flip card">${F.flip ? `<div class="my">${esc(w.my)}</div><div class="en">${esc(w.en)}</div><div class="muted">${esc(w.ko)}</div>` : `<div class="ko">${esc(w.ko)}</div><div class="muted">Tap to see the meaning</div>`}</button>
-  <p class="muted" style="text-align:center">Card ${F.i % F.list.length + 1} of ${F.list.length}</p>
+  const per = 100, sets = Math.ceil(W.length / per);
+  if (!F || F.set !== FS || F.sh !== FSH) {
+    const part = W.slice(FS * per, FS * per + per);
+    F = { set: FS, sh: FSH, list: FSH ? shuffle(part) : part, i: 0, flip: false };
+  }
+  const lo = FS * per + 1, hi = Math.min((FS + 1) * per, W.length);
+  const ctl = `<div class="row" style="margin:0 0 12px;align-items:center"><select id="fs" aria-label="Choose word set" style="flex:2;padding:10px;border-radius:12px;border:1px solid var(--ol);background:var(--card);color:var(--tx);font:inherit">${Array.from({ length: sets }, (_, k) => `<option value="${k}" ${k === FS ? 'selected' : ''}>Words ${k * per + 1} to ${Math.min((k + 1) * per, W.length)}</option>`).join('')}</select><label class="muted"><input type="checkbox" id="fsh" ${FSH ? 'checked' : ''}> Shuffle</label></div>`;
+  const bind = () => { $('#fs').onchange = e => { FS = +e.target.value; flash(); }; $('#fsh').onchange = e => { FSH = e.target.checked; flash(); }; };
+  if (F.i >= F.list.length) {
+    $('#view').innerHTML = ctl + `<div class="card"><h2>Set complete</h2><p class="muted">You went through words ${lo} to ${hi}.</p><div class="row"><button class="btn alt" id="rep">Repeat this set</button><button class="btn pri" id="nxs">Next set</button></div></div>`;
+    bind();
+    $('#rep').onclick = () => { F = null; flash(); };
+    $('#nxs').onclick = () => { FS = (FS + 1) % sets; F = null; flash(); };
+    return;
+  }
+  const w = F.list[F.i];
+  $('#view').innerHTML = ctl + `<button class="card fc" id="card" aria-label="Flip card">${F.flip ? `<div class="my">${esc(w.my)}</div><div class="en">${esc(w.en)}</div><div class="muted">${esc(w.ko)}</div>` : `<div class="ko">${esc(w.ko)}</div><div class="muted">Tap to see the meaning</div>`}</button>
+  <p class="muted" style="text-align:center">Card ${F.i + 1} of ${F.list.length}</p>
   <div class="row"><button class="btn alt" id="again">Still learning</button><button class="btn pri" id="know">I know it</button></div>`;
+  bind();
   $('#card').onclick = () => { F.flip = !F.flip; flash(); };
   const next = ok => { rec(w.id, ok, ''); F.i++; F.flip = false; flash(); };
   $('#again').onclick = () => next(false);
