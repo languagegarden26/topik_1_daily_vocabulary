@@ -144,9 +144,9 @@ function save(id) {
   const q = id in S.mist ? sb.from('mistakes').upsert({ user_id: u, word_id: id, wrong_answer: S.mist[id] }) : sb.from('mistakes').delete().eq('user_id', u).eq('word_id', id);
   q.then(() => {});
 }
-function rec(id, ok, ans) {
+function rec(id, ok, ans, full) {
   const p = S.prog[id] || (S.prog[id] = { c: 0, w: 0 });
-  ok ? p.c++ : p.w++;
+  ok ? (p.c = full ? Math.max(p.c + 1, 3) : p.c + 1) : p.w++;
   const a = S.act[day()] || (S.act[day()] = { d: 0, c: 0 });
   a.d++; if (ok) a.c++;
   if (!ok) S.mist[id] = ans || ''; else if (review) delete S.mist[id];
@@ -239,7 +239,7 @@ function flash() {
   <div class="row"><button class="btn alt" id="again">Still learning</button><button class="btn pri" id="know">I know it</button></div>`;
   bind();
   $('#card').onclick = () => { F.flip = !F.flip; flash(); };
-  const next = ok => { rec(w.id, ok, ''); F.i++; F.flip = false; flash(); };
+  const next = ok => { rec(w.id, ok, '', true); F.i++; F.flip = false; flash(); };
   $('#again').onclick = () => next(false);
   $('#know').onclick = () => next(true);
 }
@@ -261,7 +261,7 @@ function showQ() {
     return;
   }
   const opts = shuffle([q, ...shuffle(W.filter(w => w.id !== q.id && w.my !== q.my)).slice(0, 3)]);
-  $('#view').innerHTML = `<div class="card"><p class="muted">Question ${Q.i + 1} of ${Q.list.length}</p><div class="bar"><i style="width:${Q.i / Q.list.length * 100}%"></i></div><h2 class="ko${kcls()}"${lg()}>${esc(q.ko)}</h2><div class="en">${MOD.k === 'grammar' ? '' : esc(q.en)}</div>
+  $('#view').innerHTML = `<div class="card"><p class="muted">Question ${Q.i + 1} of ${Q.list.length}</p><div class="bar"><i style="width:${Q.i / Q.list.length * 100}%"></i></div><h2 class="ko${kcls()}"${lg()}>${esc(q.ko)}</h2>
   <div class="opts">${opts.map(o => `<button class="opt" data-id="${o.id}">${esc(o.my)}</button>`).join('')}</div><div class="row" id="nx"></div></div>`;
   document.querySelectorAll('.opt').forEach(b => b.onclick = () => {
     const ok = +b.dataset.id === q.id;
